@@ -290,6 +290,51 @@
       return v>0 ? {dir:"f2y", amount:v, text:"إلك عند الوالد "+fmt(v)} : {dir:"y2f", amount:-v, text:"عليك للوالد "+fmt(-v)};
     };
 
+    // ---------- كشف حساب للوالد (نص جاهز للواتساب) ----------
+    // mode: "month" الشهر المختار بس · "3" آخر 3 أشهر · "all" من بداية الحساب
+    // الأشهر قبل الفترة بتدخل كرصيد سابق، فالخلاصة دايمًا = الرصيد الجاري بالبطاقة.
+    L.fatherStatement = function(uptoMonth, mode){
+      var acc=L.fatherAccount(uptoMonth), all=acc.rows, n=mode==="month"?1:(mode==="3"?3:all.length);
+      var rows=all.slice(Math.max(0, all.length-n)), cut=all.length-rows.length;
+      var prev=cut>0 ? all[cut-1].running : 0;   // موجب: ليوسف عند الوالد
+      var E=0,FX=0,SH=0,F=0,Y=0,Fy=0,YS=0,unknown=0;
+      rows.forEach(function(r){ E+=r.entitled; FX+=r.fixed.total; SH+=r.shareIncome; F+=r.withFather; Y+=r.y2f; Fy+=r.f2y; unknown+=r.unknown.length;
+        r.lines.forEach(function(x){ if(x.receiver==="father") YS+=x.yousefShare; }); });
+      var due=-Math.round(acc.balance);           // موجب: إلك (للوالد) عند يوسف
+      var MA={Cash:"كاش", Cheque:"شيك", Fawran:"فوران", Bank:"تحويل بنكي"};
+      var first=rows.length?rows[0].month:acc.start, last=rows.length?rows[rows.length-1].month:acc.start;
+      var t=[], q=" ر.ق";
+      t.push("*كشف الحساب — مخازن الصادق*");
+      t.push("الفترة: "+(first===last?monthLabel(first):monthLabel(first)+" – "+monthLabel(last)));
+      t.push("");
+      t.push("*حقك:*");
+      t.push("• المبلغ الثابت (A–E و 1–8): "+fmtPlain(FX)+q);
+      t.push("• نصّك من دفعات مخازن 1–8: "+fmtPlain(SH)+q);
+      t.push("المجموع: "+fmtPlain(E)+q);
+      t.push("");
+      t.push("*الخصومات:*");
+      t.push("• اللي قبضته من المستأجرين: − "+fmtPlain(F)+q);
+      if(YS>0) t.push("  (منها حصة يوسف "+fmtPlain(YS)+q+")");
+      if(Y>0) t.push("• يوسف حوّلك: − "+fmtPlain(Y)+q);
+      if(Fy>0) t.push("• حوّلت ليوسف: + "+fmtPlain(Fy)+q);
+      if(Math.abs(prev)>=1) t.push("• رصيد قبل "+monthLabel(first)+": "+(prev>0?"− "+fmtPlain(prev)+q+" (ليوسف عندك)":"+ "+fmtPlain(-prev)+q+" (إلك عند يوسف)"));
+      t.push("");
+      t.push("*الخلاصة:* "+(Math.abs(due)<1?"الحساب مسكّر":(due>0?"إلك عند يوسف "+fmt(due):"ليوسف عندك "+fmt(-due))));
+      // التفاصيل: لحد 3 أشهر بس، حتى تضل الرسالة قصيرة
+      if(rows.length<=3){
+        var det=[];
+        rows.forEach(function(r){
+          var got=r.lines.filter(function(x){ return x.receiver==="father"; }), tr=r.transfers;
+          if(!got.length && !tr.length) return;
+          if(rows.length>1) det.push("_"+monthLabel(r.month)+"_");
+          got.forEach(function(x){ var u=L.unitFor(x.p)||x.p.name||""; det.push("• قبضت من مخزن "+u+": "+fmtPlain(x.paid)+(MA[x.method]?" "+MA[x.method]:"")+(x.date?" ("+dmy(x.date)+")":"")); });
+          tr.forEach(function(x){ det.push("• "+(x.dir==="y2f"?"يوسف حوّلك":"حوّلت ليوسف")+": "+fmtPlain(x.amount)+(MA[x.method]?" "+MA[x.method]:"")+(x.date?" ("+dmy(x.date)+")":"")); });
+        });
+        if(det.length){ t.push("", "*التفاصيل:*"); t=t.concat(det); }
+      }
+      return {text:t.join("\n"), due:due, first:first, last:last, unknown:unknown, months:rows.length};
+    };
+
     // ---------- العقود ----------
     L.renewal = function(p){
       if(!p.contractStart||!p.contractTerm||p.contractTerm==="month") return null;
