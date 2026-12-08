@@ -339,6 +339,7 @@ function dadCard(acc, bt, upto){
     '<div class="verdict '+bt.dir+'"><small>الحساب مع الوالد حتى نهاية '+monthLabel(upto)+'</small><b>'+esc(bt.text)+'</b>' +
     '<div class="v-actions">' +
       (bt.dir!=="zero"?'<button type="button" class="btn v-primary" data-act="newtransfer">تسجيل تحويل '+(bt.dir==="y2f"?'للوالد':'من الوالد')+'</button>':'<span class="v-ok">ما في شي مطلوب</span>') +
+      '<button type="button" class="v-more v-wa" data-act="dadstmt">'+I.wa+' كشف للوالد</button>' +
       '<button type="button" class="v-more" data-act="dadmore" aria-expanded="'+open+'" aria-controls="dad-receipt">تفصيل المبلغ'+CHEV+'</button>' +
     '</div></div>';
   if(open){
@@ -506,7 +507,7 @@ function closeSheet(){
 }
 function renderSheet(anim){
   var s=A.sheet, root=document.getElementById("sheetroot"); if(!s){ root.innerHTML=""; return; }
-  var body = s.kind==="pay"?paySheet(s) : s.kind==="person"?personSheet(s) : s.kind==="stmt"?stmtSheet(s) : s.kind==="transfer"?transferSheet(s)
+  var body = s.kind==="pay"?paySheet(s) : s.kind==="person"?personSheet(s) : s.kind==="stmt"?stmtSheet(s) : s.kind==="dadstmt"?dadStmtSheet(s) : s.kind==="transfer"?transferSheet(s)
     : String(s.kind).indexOf("cf")===0?CF.sheet(s) : s.kind==="expense"?expenseSheet(s) : s.kind==="shares"?sharesSheet(s) : s.kind==="settings"?settingsSheet(s) : s.kind==="endocc"?endOccSheet(s) : "";
   var keep=document.querySelector(".sheet"), sc=keep?keep.scrollTop:0;
   root.innerHTML='<div class="scrim'+(anim?'':' on')+'" data-act="closesheet"></div><div class="sheet'+(anim?'':' on')+'" role="dialog" aria-modal="true"><div class="grab"></div>'+body+'</div>';
@@ -623,6 +624,19 @@ function stmtSheet(s){
     '</tbody></table></div></div><div class="btnrow"><button type="button" class="btn line" data-act="copystmt" data-pid="'+p.id+'">نسخ الكشف</button>'+(dg?'<a class="btn" style="background:var(--wa)" href="https://wa.me/'+dg+'?text='+encodeURIComponent(stmtText(p))+'" target="_blank" rel="noopener">'+I.wa+' إرسال واتساب</a>':'')+'</div></div>';
 }
 
+/* ---- كشف حساب للوالد (واتساب) ---- */
+function dadStmtUpto(){ var now=R.monthKeyNow(); return A.month>now?now:A.month; }
+function dadStmtSheet(s){
+  var st=L.fatherStatement(dadStmtUpto(), s.d.mode), dg=digitsOf(s.d.phone);
+  var wa='https://wa.me/'+(dg||'')+'?text='+encodeURIComponent(st.text);
+  return '<div class="sheet-h"><div class="t"><h3>كشف حساب للوالد</h3><small>جاهز للإرسال على واتساب</small></div><button type="button" class="xbtn" data-act="closesheet" aria-label="إغلاق">×</button></div><div class="stack">' +
+    '<div class="field"><span class="lbl">الفترة</span>'+choice("mode", s.d.mode, [["month",monthLabel(dadStmtUpto())],["3","آخر 3 أشهر"],["all","من البداية"]])+'</div>' +
+    (st.unknown?'<div class="alert bad" style="cursor:default">'+I.warn+'<span>'+payCount(st.unknown)+' ما تحدد مين قبضها، فمش داخلة بالكشف.</span></div>':'') +
+    '<pre class="wa-preview" dir="rtl" style="white-space:pre-wrap;font:inherit;font-size:14px;line-height:1.7;margin:0;padding:12px 14px;border-radius:12px;background:var(--due-soft,#f4f4f4);box-shadow:inset 0 0 0 1px var(--line-2)">'+esc(st.text)+'</pre>' +
+    '<div class="field"><label for="ds-p">رقم واتساب الوالد</label><input id="ds-p" type="tel" dir="ltr" data-in="phone" data-change="fatherphone" placeholder="اختياري — مثل 97455512345" value="'+esc(s.d.phone)+'"><p class="help">إذا تركته فاضي، واتساب بيخليك تختار المحادثة.</p></div>' +
+    '<div class="btnrow"><button type="button" class="btn line" data-act="copydadstmt">نسخ الكشف</button><a class="btn" style="background:var(--wa)" href="'+esc(wa)+'" target="_blank" rel="noopener">'+I.wa+' إرسال واتساب</a></div></div>';
+}
+
 /* ---- تحويل مع الوالد ---- */
 function transferSheet(s){
   var d=s.d;
@@ -693,6 +707,8 @@ document.addEventListener("click", function(e){
     case "clearpay": if(s && confirm("إلغاء الدفعة المسجّلة لـ "+(S().people[s.pid].name||"")+"؟")){
         savePayment(s.pid, s.m, {amountPaid:0, paid:false, paymentDate:null, receiver:null, settle:null, fwdMode:null, fwd:null, fwdDate:null}); closeSheet(); } break;
     case "stmt": openSheet({kind:"stmt", pid:pid}); break;
+    case "dadstmt": openSheet({kind:"dadstmt", d:{mode:"month", phone:S().settings.fatherPhone||""}}); break;
+    case "copydadstmt": copy(L.fatherStatement(dadStmtUpto(), s.d.mode).text, "تم نسخ الكشف"); break;
     case "copystmt": copy(stmtText(L.person(pid)), "تم نسخ الكشف"); break;
     case "editperson": openPerson(pid); break;
     case "newperson": openSheet({kind:"person", pid:null, d:{type:"store", name:"", business:"", rent:"", dueDay:"", unit:"", contact:""}}); break;
@@ -748,6 +764,7 @@ document.addEventListener("input", function(e){
 });
 document.addEventListener("change", function(e){
   var c=e.target.getAttribute("data-change");
+  if(c==="fatherphone"){ var fp=digitsOf(e.target.value); if(fp!==digitsOf(S().settings.fatherPhone)){ saveSettings({fatherPhone:fp||null}, true); if(A.sheet&&A.sheet.kind==="dadstmt"){ A.sheet.d.phone=fp; renderSheet(); } } }
   if(c==="settlestart"){ var v=e.target.value; saveSettings({settleStart:/^\d{4}-\d{2}$/.test(v)?v:null}); }
   if(e.target.id==="restorefile" && e.target.files[0]){ importBackup(e.target.files[0]); e.target.value=""; }
 });
