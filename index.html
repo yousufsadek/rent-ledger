@@ -67,6 +67,7 @@ try{ var st=localStorage.getItem("rl2_tab"); if(TABS.store.concat(TABS.coffee).s
 function setTab(t){ A.tab=t; A.biz=bizOf(t); A.filter=""; try{ localStorage.setItem("rl2_tab",t); localStorage.setItem("rl2_tab_"+A.biz,t); }catch(x){} render(); window.scrollTo(0,0); }
 var store, L;
 function S(){ return store.state; }
+function usualReceiverOf(p){ var r=p&&p.usualReceiver; return r==="me"||r==="father" ? r : ""; }
 function lastReceiver(){ try{ return localStorage.getItem("rl2_recv")||""; }catch(e){ return ""; } }
 
 /* ============================ أدوات ============================ */
@@ -217,7 +218,11 @@ function monthView(){
 
   // تنبيهات تحتاج قرار
   var noRecv=[]; sum.paid.concat(sum.unpaid).forEach(function(r){ if(r.paidAmt>0 && !L.receiverOf(r.doc)) noRecv.push(r.p); });
-  if(noRecv.length) h+='<div style="margin-top:12px"><button type="button" class="alert bad" data-act="openpay" data-pid="'+noRecv[0].id+'">'+I.warn+'<span><b>'+payCount(noRecv.length)+' ما تحدد مين قبضها.</b> حساب الوالد ناقص لحد ما تحددها، اضغط هون.</span></button></div>';
+  if(noRecv.length){
+    var fillable=noRecv.filter(function(p){ return usualReceiverOf(p); }).length;
+    h+='<div style="margin-top:12px"><button type="button" class="alert bad" data-act="openpay" data-pid="'+noRecv[0].id+'">'+I.warn+'<span><b>'+payCount(noRecv.length)+' ما تحدد مين قبضها.</b> حساب الوالد ناقص لحد ما تحددها، اضغط هون.</span></button>' +
+      (fillable?'<button type="button" class="btn soft block" style="margin-top:8px" data-act="fillrecv">تعبئة '+payCount(fillable)+' من المستلم المعتاد</button>':'')+'</div>';
+  }
   var cfa=CF.summaryLine(); if(cfa) h+='<div style="margin-top:10px">'+cfa+'</div>';
   if(!fut){
     var acc=L.fatherAccount(m), bt=L.balanceText(acc.balance);
@@ -525,7 +530,7 @@ function payDraft(pid, m){
     amount: has ? Number(d.amountPaid) : "",
     date: d.paymentDate || R.todayISO(),
     method: d.method || p.payMethod || "",
-    receiver: L.receiverOf(d) || (has ? "" : lastReceiver()),
+    receiver: L.receiverOf(d) || usualReceiverOf(p) || (has ? "" : lastReceiver()),   // المستلم المعتاد للمستأجر أولًا، وبيضل قابل للتغيير
     notes: d.notes || "",
     billed: d.billedAmount!=null ? Number(d.billedAmount) : Number(p.rent)||0
   }};
@@ -577,6 +582,7 @@ function personSheet(s){
     h+='<div class="field"><label for="f-u">المخزن</label><select id="f-u" data-in="unit"><option value="">'+(isNew?'— اختر —':'تلقائي من الاسم')+'</option>'+L.allCells().map(function(c){ return '<option value="'+c.id+'"'+(String(d.unit||"").toUpperCase()===c.id?" selected":"")+'>'+c.id+'</option>'; }).join("")+'</select></div>' +
       '<div class="field"><label for="f-c">رقم التواصل</label><input id="f-c" type="tel" dir="ltr" data-in="contact" placeholder="97455512345" value="'+esc(d.contact)+'"></div>' +
       '<div class="field full"><span class="lbl">طريقة الدفع المعتادة</span>'+choice("payMethod", d.payMethod||"", [["Cash","نقدًا"],["Cheque","شيك"],["Fawran","فوران"]])+'</div>' +
+      '<div class="field full"><span class="lbl">المستلم المعتاد</span>'+choice("usualReceiver", d.usualReceiver||"", [["me","أنا"],["father","الوالد"]], "dadc")+'<p class="help">مين بيقبض إيجار هالمخزن عادةً. لما تسجّل دفعة بيتعبّى «مين قبض» تلقائيًا، وبتقدر تغيّره.</p></div>' +
       '<div class="field"><label for="f-t">مدة العقد</label><select id="f-t" data-in="contractTerm"><option value="">—</option>'+[["month","شهري"],["6","6 أشهر"],["year","سنوي"]].map(function(o){ return '<option value="'+o[0]+'"'+(d.contractTerm===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select></div>' +
       '<div class="field"><label for="f-s">بداية العقد</label><input id="f-s" type="date" data-in="contractStart" value="'+esc(d.contractStart)+'"></div>' +
       '<div class="field"><label for="f-dt">الضمان</label><select id="f-dt" data-in="depositType"><option value="">—</option>'+[["cheque","شيك تأمين"],["cash","مبلغ تأمين"],["none","لا يوجد"]].map(function(o){ return '<option value="'+o[0]+'"'+(d.depositType===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select></div>' +
@@ -687,15 +693,16 @@ document.addEventListener("click", function(e){
     case "settings": openSheet({kind:"settings"}); break;
     case "closesheet": closeSheet(); break;
     case "openpay": if(pid && S().people[pid]) openSheet(payDraft(pid, el.getAttribute("data-month")||A.month)); break;
-    case "pick": if(s){ var k=el.getAttribute("data-k"), v=el.getAttribute("data-v"); s.d[k] = s.d[k]===v && (k==="method"||k==="payMethod") ? "" : v; CF.onPick(k); renderSheet(); } break;
+    case "pick": if(s){ var k=el.getAttribute("data-k"), v=el.getAttribute("data-v"); s.d[k] = s.d[k]===v && (k==="method"||k==="payMethod"||k==="usualReceiver") ? "" : v; CF.onPick(k); renderSheet(); } break;
     case "fullamt": if(s){ s.d.amount=el.getAttribute("data-v"); renderSheet(); } break;
     case "savepay": savePayFromSheet(); break;
+    case "fillrecv": fillUsualReceivers(A.month); break;
     case "clearpay": if(s && confirm("إلغاء الدفعة المسجّلة لـ "+(S().people[s.pid].name||"")+"؟")){
         savePayment(s.pid, s.m, {amountPaid:0, paid:false, paymentDate:null, receiver:null, settle:null, fwdMode:null, fwd:null, fwdDate:null}); closeSheet(); } break;
     case "stmt": openSheet({kind:"stmt", pid:pid}); break;
     case "copystmt": copy(stmtText(L.person(pid)), "تم نسخ الكشف"); break;
     case "editperson": openPerson(pid); break;
-    case "newperson": openSheet({kind:"person", pid:null, d:{type:"store", name:"", business:"", rent:"", dueDay:"", unit:"", contact:""}}); break;
+    case "newperson": openSheet({kind:"person", pid:null, d:{type:"store", name:"", business:"", rent:"", dueDay:"", unit:"", contact:"", usualReceiver:""}}); break;
     case "saveperson": savePersonFromSheet(); break;
     case "toggleactive": var pp=S().people[pid]; savePerson(pid,{active:!(pp.active!==false)}); closeSheet(); break;
     case "trashperson": if(confirm("حذف «"+(S().people[pid].name||"")+"»؟ بينتقل للمحذوفات وبتضل دفعاته محفوظة.")){ savePerson(pid,{trashed:true, trashedAt:new Date().toISOString()}); closeSheet(); } break;
@@ -772,18 +779,27 @@ function savePayFromSheet(){
   if(d.receiver){ try{ localStorage.setItem("rl2_recv", d.receiver); }catch(x){} }
   savePayment(s.pid, s.m, patch); closeSheet();
 }
+// الدفعات المسجّلة بدون «مين قبض»: نعبّيها من المستلم المعتاد للمستأجر (إذا محدد)
+function fillUsualReceivers(m){
+  var n=0;
+  L.stores(null,m).forEach(function(p){
+    var d=L.payDoc(p.id,m), r=usualReceiverOf(p);
+    if(r && d && (Number(d.amountPaid)||0)>0 && !L.receiverOf(d)){ savePayment(p.id, m, {receiver:r}); n++; }
+  });
+  if(n) toast("تحدد المستلم لـ "+payCount(n));
+}
 function openPerson(pid){
   var p=S().people[pid]; if(!p) return;
   openSheet({kind:"person", pid:pid, d:{type:p.type, name:p.name||"", business:p.business||"", rent:p.rent||"", dueDay:p.dueDay||"", unit:p.unit||"",
     contact:p.contact||"", payMethod:p.payMethod||"", contractTerm:p.contractTerm||"", contractStart:p.contractStart||"", depositType:p.depositType||"",
-    depositAmount:p.depositAmount||"", startMonth:p.startMonth||"", endMonth:p.endMonth||"", dueFromStart:!!p.dueFromStart}});
+    depositAmount:p.depositAmount||"", usualReceiver:usualReceiverOf(p), startMonth:p.startMonth||"", endMonth:p.endMonth||"", dueFromStart:!!p.dueFromStart}});
 }
 function savePersonFromSheet(){
   var s=A.sheet, d=s.d, name=String(d.name||"").trim();
   if(!name){ toast("اكتب الاسم"); return; }
   var patch={name:name, business:String(d.business||"").trim()||null, rent:Math.max(0,Number(d.rent)||0), dueDay:d.dueDay?Math.min(28,Math.max(1,Number(d.dueDay))):null, contact:String(d.contact||"").trim()||null};
   if(d.type!=="partner"){
-    patch.unit=d.unit||null; patch.payMethod=d.payMethod||null; patch.contractTerm=d.contractTerm||null; patch.contractStart=d.contractStart||null;
+    patch.unit=d.unit||null; patch.payMethod=d.payMethod||null; patch.usualReceiver=usualReceiverOf(d)||null; patch.contractTerm=d.contractTerm||null; patch.contractStart=d.contractStart||null;
     patch.depositType=d.depositType||null; patch.depositAmount=d.depositAmount?Number(d.depositAmount):null;
     if(d.unit && L.cellGroup(d.unit)) patch.group=L.cellGroup(d.unit);
     if(d.dueFromStart && /^\d{4}-\d{2}-\d{2}$/.test(d.contractStart||"")) patch.dueDay=Math.min(28,Number(d.contractStart.slice(8,10)));
