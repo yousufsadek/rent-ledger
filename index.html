@@ -220,7 +220,7 @@ function monthView(){
   if(noRecv.length) h+='<div style="margin-top:12px"><button type="button" class="alert bad" data-act="openpay" data-pid="'+noRecv[0].id+'">'+I.warn+'<span><b>'+payCount(noRecv.length)+' ما تحدد مين قبضها.</b> حساب الوالد ناقص لحد ما تحددها، اضغط هون.</span></button></div>';
   var cfa=CF.summaryLine(); if(cfa) h+='<div style="margin-top:10px">'+cfa+'</div>';
   if(!fut){
-    var acc=L.fatherAccount(m), bt=L.balanceText(acc.balance);
+    var acc=L.fatherTotal(), bt=L.balanceText(acc.balance);
     h+='<div style="margin-top:10px"><button type="button" class="alert info" data-act="tab" data-tab="dad">'+I.dad+'<span>الحساب مع الوالد: <b>'+esc(bt.text)+'</b></span></button></div>';
   }
 
@@ -285,7 +285,7 @@ function methodAr(v){ return {Cash:"نقدًا", Cheque:"شيك", Fawran:"فور
 
 /* ============================ تبويب: الحساب مع الوالد ============================ */
 function dadView(){
-  var m=A.month, now=R.monthKeyNow(), upto=m>now?now:m, acc=L.fatherAccount(upto), bt=L.balanceText(acc.balance), fm=L.fatherMonth(m), fx=fm.fixed, h="";
+  var m=A.month, acc=L.fatherTotal(), upto=acc.end, bt=L.balanceText(acc.balance), fm=L.fatherMonthView(m), fx=fm.fixed, h="";
   var started = m>=acc.start;
   h+=dadCard(acc, bt, upto);
 
@@ -294,7 +294,7 @@ function dadView(){
   }
   // معادلة الشهر
   h+='<section class="sec"><div class="sec-h"><h2>حساب '+monthLabel(m)+' خطوة بخطوة</h2></div><div class="panel pad"><ol class="eq">' +
-    '<li><span class="eq-t"><b>المبلغ الثابت للوالد</b><small>'+fmtPlain(fx.ae)+' عن A–E + '+fmtPlain(fx.ote)+' عن 1–8</small></span><span class="eq-v">'+qar(fx.total)+'</span></li>' +
+    '<li><span class="eq-t"><b>المبلغ الثابت للوالد</b><small>'+(fm.advance?'الشهر لسا ما بلّش، فما بينحسب لهلأ':fmtPlain(fx.ae)+' عن A–E + '+fmtPlain(fx.ote)+' عن 1–8')+'</small></span><span class="eq-v">'+qar(fx.total)+'</span></li>' +
     '<li><span class="eq-t"><b>حصة الوالد من دفعات 1–8</b><small>نص كل دفعة من مخازن 1–8 (A–E كلها إلك)</small></span><span class="eq-v">+ '+qar(fm.shareIncome)+'</span></li>' +
     '<li><span class="eq-t"><b>حق الوالد هالشهر</b><small>1 + 2</small></span><span class="eq-v">'+qar(fm.entitled)+'</span></li>' +
     '<li><span class="eq-t"><b>اللي قبضه الوالد بإيده</b><small>دفعات المستأجرين اللي راحت للوالد</small></span><span class="eq-v">'+qar(fm.withFather)+'</span></li>' +
@@ -336,7 +336,7 @@ function dadCard(acc, bt, upto){
   var gap=E-F;
   var period = n>1 ? 'من '+monthLabel(acc.start)+' لحد '+monthLabel(upto) : monthLabel(upto);
   var h='<section class="dadcard'+(open?' open':'')+'">' +
-    '<div class="verdict '+bt.dir+'"><small>الحساب مع الوالد حتى نهاية '+monthLabel(upto)+'</small><b>'+esc(bt.text)+'</b>' +
+    '<div class="verdict '+bt.dir+'"><small>الحساب مع الوالد</small><b>'+esc(bt.text)+'</b>' +
     '<div class="v-actions">' +
       (bt.dir!=="zero"?'<button type="button" class="btn v-primary" data-act="newtransfer">تسجيل تحويل '+(bt.dir==="y2f"?'للوالد':'من الوالد')+'</button>':'<span class="v-ok">ما في شي مطلوب</span>') +
       '<button type="button" class="v-more" data-act="dadmore" aria-expanded="'+open+'" aria-controls="dad-receipt">تفصيل المبلغ'+CHEV+'</button>' +
@@ -349,9 +349,9 @@ function dadCard(acc, bt, upto){
     function split(y,f){ return '<span class="sp"><span class="sp-y">ليوسف <b class="num">'+fmtPlain(y)+'</b></span><span class="sp-f">ليعقوب <b class="num">'+fmtPlain(f)+'</b></span></span>'; }
     h+='<div class="receipt" id="dad-receipt"><div class="rc-h">تفصيل المبالغ<span>'+period+'</span></div>';
     rows.forEach(function(r){
-      if(n>1) h+='<div class="it-month">'+monthLabel(r.month)+'</div>';
-      // المبلغ الثابت
-      h+='<div class="it"><span class="it-ic fixed">ث</span><span class="it-m"><b>المبلغ الثابت للوالد</b><small>'+fmtPlain(r.fixed.ae)+' عن A–E + '+fmtPlain(r.fixed.ote)+' عن 1–8</small></span>'+fx(r.fixed.total)+'</div>';
+      if(n>1) h+='<div class="it-month">'+monthLabel(r.month)+(r.advance?' · دفعات مقدّمة':'')+'</div>';
+      // المبلغ الثابت (الشهر الجاي ما بينحسب عليه لحد ما يبلّش)
+      if(!r.advance) h+='<div class="it"><span class="it-ic fixed">ث</span><span class="it-m"><b>المبلغ الثابت للوالد</b><small>'+fmtPlain(r.fixed.ae)+' عن A–E + '+fmtPlain(r.fixed.ote)+' عن 1–8</small></span>'+fx(r.fixed.total)+'</div>';
       // الدفعات
       r.lines.forEach(function(x){
         var kind=x.method==="Cheque"?"شيك":(x.method==="Fawran"?"فوران":(x.method==="Cash"?"كاش":"دفعة"));

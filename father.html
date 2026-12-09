@@ -103,9 +103,9 @@ function view(){
 
   // حسابك مع يوسف
   if(!fut){
-    var acc=L.fatherAccount(m), bt=L.balanceText(acc.balance,"father"), fm=L.fatherMonth(m), sh=L.shares(m);
+    var acc=L.fatherTotal(), bt=L.balanceText(acc.balance,"father"), fm=L.fatherMonth(m), sh=L.shares(m);
     h+='<section class="sec"><div class="sec-h"><h2>حسابك مع يوسف</h2></div>' +
-      '<div class="verdict '+(bt.dir==="zero"?"zero":(bt.dir==="y2f"?"f2y":"y2f"))+'"><small>حتى نهاية '+monthLabel(m)+'</small><b>'+esc(bt.text)+'</b>' +
+      '<div class="verdict '+(bt.dir==="zero"?"zero":(bt.dir==="y2f"?"f2y":"y2f"))+'"><small>الحساب الحالي</small><b>'+esc(bt.text)+'</b>' +
       '<p>'+(bt.dir==="y2f"?'يعني يوسف لازم يحوّلك هالمبلغ.':(bt.dir==="f2y"?'يعني قبضت من المستأجرين أكثر من المطلوب، والزيادة ليوسف.':'كل شي مسدّد.'))+'</p></div>' +
       '<div class="panel pad" style="margin-top:10px"><div class="sumline"><span>المبلغ الثابت من يوسف (A–E و 1–8)</span><b>'+qar(fm.fixed.total)+'</b></div>' +
       '<div class="sumline"><span>نصّك من دفعات مخازن 1–8</span><b>'+qar(fm.shareIncome)+'</b></div>' +

@@ -282,6 +282,36 @@
       while(mk<=end && g<240){ var r=L.fatherMonth(mk); run+=r.balance; r.running=run; rows.push(r); mk=shiftMonth(mk,1); g++; }
       return {start:start, rows:rows, balance:run};
     };
+    // آخر شهر مستقبلي فيه دفعة أو تحويل مسجّل (دفعات مقدّمة)
+    L.lastAdvanceMonth = function(){
+      var now=monthKeyNow(), last=null;
+      Object.keys(state.payments).forEach(function(k){
+        var d=state.payments[k]; if(!d || !(d.month>now) || !(Number(d.amountPaid)>0)) return;
+        var p=state.people[d.personId]; if(!p || p.type!=="store") return;
+        if(!last || d.month>last) last=d.month;
+      });
+      var v=(state.settings||{}).settleTransfers||{};
+      Object.keys(v).forEach(function(m){ if(m>now && Array.isArray(v[m]) && v[m].length && (!last || m>last)) last=m; });
+      return last;
+    };
+    // الرصيد الكلي الحالي مع الوالد: كل الأشهر لحد الشهر الحالي + الدفعات المقدّمة لأشهر جاية.
+    // الشهر الجاي ما بينحسب عليه المبلغ الثابت (8,500) لحد ما يبلّش، بس حصة الوالد من دفعاته المقدّمة بتنحسب.
+    function asAdvance(r){
+      r.advance=true; r.fixed={ae:0, ote:0, total:0}; r.entitled=r.shareIncome;
+      r.diff=r.withFather-r.entitled; r.balance=r.diff-r.f2y+r.y2f; return r;
+    }
+    // حساب شهر واحد للعرض: الأشهر الجاية بدون المبلغ الثابت
+    L.fatherMonthView = function(m){ var r=L.fatherMonth(m); return m>monthKeyNow() ? asAdvance(r) : r; };
+    L.fatherTotal = function(){
+      var acc=L.fatherAccount(), last=L.lastAdvanceMonth(), run=acc.balance, mk=shiftMonth(monthKeyNow(),1), g=0;
+      if(mk<acc.start) mk=acc.start;
+      while(last && mk<=last && g<60){
+        var r=asAdvance(L.fatherMonth(mk));
+        run+=r.balance; r.running=run; acc.rows.push(r); mk=shiftMonth(mk,1); g++;
+      }
+      acc.balance=run; acc.end=acc.rows.length?acc.rows[acc.rows.length-1].month:monthKeyNow();
+      return acc;
+    };
     // جملة واضحة: مين لازم يحوّل لمين وقديش
     L.balanceText = function(v, who){
       v=Math.round(v);
