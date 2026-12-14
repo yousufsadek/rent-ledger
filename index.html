@@ -1008,7 +1008,14 @@ store = RLStore({
 });
 render();
 store.init();
-if("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("sw.js").catch(function(){});
+if("serviceWorker" in navigator && window.isSecureContext){
+  // لما تنزل نسخة جديدة من الموقع: الصفحة بتحدّث حالها مرة وحدة
+  var hadSW=!!navigator.serviceWorker.controller, reloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange", function(){ if(hadSW && !reloaded){ reloaded=true; location.reload(); } });
+  navigator.serviceWorker.register("sw.js", {updateViaCache:"none"}).then(function(reg){
+    document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="visible") reg.update().catch(function(){}); });
+  }).catch(function(){});
+}
 })();
 </script>
 </body>
