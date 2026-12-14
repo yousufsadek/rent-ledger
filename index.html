@@ -311,7 +311,7 @@ function dadView(){
     h+='<div class="panel">'+fm.transfers.map(function(x){
       return '<div class="trow"><span class="arrow '+x.dir+'">'+(x.dir==="y2f"?I.toDad:I.fromDad)+'</span><span class="tm"><b>'+(x.dir==="y2f"?'حوّلت للوالد':'الوالد حوّلي')+'</b>' +
         '<small>'+[x.date?R.dmy(x.date):'', methodAr(x.method), esc(x.note)].filter(Boolean).join(' · ')+'</small></span><span class="ta">'+qar(x.amount)+'</span>' +
-        '<button type="button" class="xbtn" data-act="deltransfer" data-id="'+esc(x.id)+'" aria-label="حذف التحويل">×</button></div>'; }).join("")+'</div>';
+        '<button type="button" class="xbtn" data-act="edittransfer" data-id="'+esc(x.id)+'" data-month="'+m+'" aria-label="تعديل التحويل">✎</button><button type="button" class="xbtn" data-act="deltransfer" data-id="'+esc(x.id)+'" data-month="'+m+'" aria-label="حذف التحويل">×</button></div>'; }).join("")+'</div>';
   } else h+='<div class="panel empty">ما في تحويلات مسجّلة بهالشهر</div>';
   h+='</section>';
 
@@ -364,7 +364,7 @@ function dadCard(acc, bt, upto){
       });
       // التحويلات
       r.transfers.forEach(function(t){
-        h+='<div class="it"><span class="it-ic tr">'+(t.dir==="y2f"?I.toDad:I.fromDad)+'</span><span class="it-m"><b>'+(t.dir==="y2f"?'حوّلت ليعقوب':'يعقوب حوّلك')+' <span class="num">'+fmtPlain(t.amount)+'</span></b><small>'+[t.date?R.dmy(t.date):'', methodAr(t.method), esc(t.note)].filter(Boolean).join(' · ')+'</small></span>'+fx(t.dir==="y2f"?-t.amount:t.amount, t.dir==="y2f"?'سدّدت':'رجع عليك')+'</div>';
+        h+='<button type="button" class="it it-btn" data-act="edittransfer" data-id="'+esc(t.id)+'" data-month="'+r.month+'"><span class="it-ic tr">'+(t.dir==="y2f"?I.toDad:I.fromDad)+'</span><span class="it-m"><b>'+(t.dir==="y2f"?'حوّلت ليعقوب':'يعقوب حوّلك')+' <span class="num">'+fmtPlain(t.amount)+'</span></b><small>'+[t.date?R.dmy(t.date):'', methodAr(t.method), esc(t.note)].filter(Boolean).join(' · ')+'</small></span>'+fx(t.dir==="y2f"?-t.amount:t.amount, t.dir==="y2f"?'سدّدت':'رجع عليك')+'</button>';
       });
     });
     h+='<div class="it-total"><span>'+(Math.abs(owe)<1?'الحساب مسكّر':(owe>0?'عليك ليعقوب':'إلك عند يعقوب'))+'</span><b><span class="num">'+fmtPlain(Math.abs(owe))+'</span> ر.ق</b></div>' +
@@ -553,7 +553,7 @@ function paySheet(s){
   if(legacy>0) h+='<div class="alert info" style="cursor:default">'+I.dad+'<span>مسجّل على هالدفعة تحويل قديم <b>'+fmtPlain(legacy)+'</b> — صار يظهر بقائمة التحويلات بتبويب الوالد.</span></div>';
   h+='<details><summary class="linkbtn" style="list-style:none;cursor:pointer">تعديل إيجار هالشهر فقط</summary><div class="field" style="margin-top:8px"><input type="number" min="0" data-in="billed" value="'+esc(d.billed)+'" aria-label="إيجار هالشهر"><p class="help">للخصم أو الزيادة على هالشهر بس. الإيجار الدائم بيتعدّل من تبويب المستأجرين.</p></div></details>';
   h+='<button type="button" class="btn block" data-act="savepay">حفظ الدفعة</button>';
-  if(doc && (Number(doc.amountPaid)>0 || doc.paid)) h+='<button type="button" class="btn danger block" data-act="clearpay">إلغاء الدفعة المسجّلة</button>';
+  if(doc && (Number(doc.amountPaid)>0 || doc.paid)) h+='<button type="button" class="btn danger block" data-act="clearpay">حذف الدفعة</button>';
   if(store_){
     var dg=digitsOf(p.contact);
     h+='<div style="border-top:1px solid var(--line-2);padding-top:14px" class="btnrow">' +
@@ -626,14 +626,15 @@ function stmtSheet(s){
 /* ---- تحويل مع الوالد ---- */
 function transferSheet(s){
   var d=s.d;
-  return '<div class="sheet-h"><div class="t"><h3>تسجيل تحويل</h3><small>بينحسب بالحساب الجاري مع الوالد</small></div><button type="button" class="xbtn" data-act="closesheet" aria-label="إغلاق">×</button></div><div class="stack">' +
+  return '<div class="sheet-h"><div class="t"><h3>'+(s.editId?'تعديل تحويل':'تسجيل تحويل')+'</h3><small>بينحسب بالحساب الجاري مع الوالد</small></div><button type="button" class="xbtn" data-act="closesheet" aria-label="إغلاق">×</button></div><div class="stack">' +
     '<div class="field"><span class="lbl">الاتجاه</span>'+choice("dir", d.dir, [["y2f","أنا حوّلت للوالد"],["f2y","الوالد حوّلي"]])+'</div>' +
     '<div class="field"><label for="t-a">المبلغ</label><input id="t-a" class="big num" type="number" inputmode="numeric" min="0" data-in="amount" value="'+esc(d.amount)+'"></div>' +
     (d.suggest?'<button type="button" class="btn soft" data-act="fullamt" data-v="'+d.suggest+'">المبلغ المطلوب لتسكير الحساب: '+fmtPlain(d.suggest)+'</button>':'') +
     '<div class="grid2"><div class="field"><label for="t-d">التاريخ</label><input id="t-d" type="date" data-in="date" value="'+esc(d.date)+'"></div><div class="field"><label for="t-n">ملاحظة</label><input id="t-n" data-in="note" placeholder="اختياري" value="'+esc(d.note)+'"></div></div>' +
     '<div class="field"><span class="lbl">الوسيلة</span>'+choice("method", d.method, [["Cash","نقدًا"],["Fawran","فوران"],["Bank","تحويل بنكي"]])+'</div>' +
     '<p class="help">بينسجّل ضمن شهر '+monthLabel(d.month)+'.</p>' +
-    '<button type="button" class="btn block" data-act="savetransfer">حفظ التحويل</button></div>';
+    '<button type="button" class="btn block" data-act="savetransfer">'+(s.editId?'حفظ التعديل':'حفظ التحويل')+'</button>' +
+    (s.editId?'<button type="button" class="btn block danger" data-act="deltransfer" data-id="'+esc(s.editId)+'" data-month="'+d.month+'">حذف التحويل</button>':'') + '</div>';
 }
 function expenseSheet(s){
   var d=s.d;
@@ -704,7 +705,8 @@ document.addEventListener("click", function(e){
     case "confirmendocc": confirmEndOcc(); break;
     case "newtransfer": openTransfer(); break;
     case "savetransfer": saveTransfer(); break;
-    case "deltransfer": delTransfer(el.getAttribute("data-id")); break;
+    case "deltransfer": delTransfer(el.getAttribute("data-id"), el.getAttribute("data-month")); break;
+    case "edittransfer": editTransfer(el.getAttribute("data-id"), el.getAttribute("data-month")); break;
     case "newexpense": openSheet({kind:"expense", d:{desc:"", amount:"", by:"yousef"}}); break;
     case "saveexpense": saveExpense(); break;
     case "delexpense": delExpense(el.getAttribute("data-id")); break;
@@ -837,20 +839,30 @@ function openTransfer(){
 function saveTransfer(){
   var d=A.sheet.d, amt=Number(d.amount)||0;
   if(!(amt>0)){ toast("اكتب المبلغ"); return; }
-  var all=Object.assign({}, S().settings.settleTransfers||{}), list=(all[d.month]||[]).slice();
-  list.push({id:uid("tr_"), amount:amt, dir:d.dir, date:d.date||R.todayISO(), method:d.method||null, note:String(d.note||"").slice(0,60)||null});
-  all[d.month]=list; saveSettings({settleTransfers:all}); closeSheet();
+  var all=Object.assign({}, S().settings.settleTransfers||{}), list=(all[d.month]||[]).slice(), eid=A.sheet.editId;
+  var rec={id:eid||uid("tr_"), amount:amt, dir:d.dir, date:d.date||R.todayISO(), method:d.method||null, note:String(d.note||"").slice(0,60)||null};
+  if(eid){ var i=list.findIndex(function(x){ return x.id===eid; }); if(i<0){ toast("التحويل مش موجود"); return; } list[i]=rec; }
+  else list.push(rec);
+  all[d.month]=list; saveSettings({settleTransfers:all}); closeSheet(); toast(eid?"تم تعديل التحويل":"تم حفظ التحويل");
 }
-function delTransfer(id){
+function editTransfer(id, month){
+  month=month||A.month;
+  if(String(id).indexOf("row:")===0){ var doc=S().payments[id.slice(4)]; if(doc) openSheet(payDraft(doc.personId, doc.month)); return; }
+  var list=(S().settings.settleTransfers||{})[month]||[], x=list.filter(function(t){ return t.id===id; })[0];
+  if(!x){ toast("التحويل مش موجود"); return; }
+  openSheet({kind:"transfer", editId:id, d:{dir:x.dir, amount:String(x.amount), suggest:0, date:x.date||R.todayISO(), note:x.note||"", method:x.method||"", month:month}});
+}
+function delTransfer(id, month){
+  month=month||A.month;
   if(String(id).indexOf("row:")===0){
     var key=id.slice(4), doc=S().payments[key]; if(!doc) return;
     if(!confirm("هذا تحويل قديم مسجّل على دفعة. حذفه؟")) return;
     savePayment(doc.personId, doc.month, {fwdMode:null, fwd:null, fwdDate:null}); return;
   }
-  var all=Object.assign({}, S().settings.settleTransfers||{}), list=all[A.month]||[], hit=list.filter(function(x){ return x.id===id; })[0];
+  var all=Object.assign({}, S().settings.settleTransfers||{}), list=all[month]||[], hit=list.filter(function(x){ return x.id===id; })[0];
   if(!hit || !confirm("حذف تحويل بمبلغ "+fmt(hit.amount)+"؟")) return;
-  list=list.filter(function(x){ return x.id!==id; }); if(list.length) all[A.month]=list; else delete all[A.month];
-  saveSettings({settleTransfers:all});
+  list=list.filter(function(x){ return x.id!==id; }); if(list.length) all[month]=list; else delete all[month];
+  saveSettings({settleTransfers:all}); if(A.sheet && A.sheet.kind==="transfer") closeSheet(); toast("تم حذف التحويل");
 }
 function saveExpense(){
   var d=A.sheet.d, desc=String(d.desc||"").trim().slice(0,60), amt=Number(d.amount)||0;
